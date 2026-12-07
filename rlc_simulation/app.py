@@ -295,7 +295,16 @@ def page_overview():
 # ===========================================================================
 def _on_change(src: str, name: str):
     """Keep slider and number box in sync with the canonical value."""
-    ss.params[name] = float(ss[src + name])
+    # The widget value can be missing if another callback in the same rerun
+    # (a preset, reset or page change) already cleared it; then keep the
+    # canonical value instead of crashing.
+    value = ss.get(src + name)
+    if value is None:
+        return
+    try:
+        ss.params[name] = float(value)
+    except (TypeError, ValueError):
+        return
     ss.pop(("sl_" if src == "ni_" else "ni_") + name, None)
 
 
@@ -574,7 +583,8 @@ def page_run():
         ss.w_adv = ss.advanced
 
     def _set_methods():
-        ss.core_choice, ss.advanced = ss.w_core, ss.w_adv
+        ss.core_choice = ss.get("w_core", ss.core_choice)
+        ss.advanced = ss.get("w_adv", ss.advanced)
         ss.methods = selected_methods()
 
     st.radio("Main comparison", list(CORE_CHOICES), key="w_core", horizontal=True,
